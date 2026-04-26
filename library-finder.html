@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>近くの図書館</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f0f4f8;
+      color: #2d3748;
+      min-height: 100vh;
+      padding: 40px 20px;
+    }
+
+    .container { max-width: 660px; margin: 0 auto; }
+
+    h1 {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: #1a202c;
+      margin-bottom: 6px;
+      text-align: center;
+    }
+
+    .subtitle {
+      text-align: center;
+      font-size: 0.82rem;
+      color: #a0aec0;
+      margin-bottom: 28px;
+    }
+
+    /* カード共通 */
+    .card {
+      background: #fff;
+      border-radius: 16px;
+      padding: 20px 22px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+      margin-bottom: 16px;
+    }
+
+    .card-title {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #a0aec0;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 14px;
+    }
+
+    /* 検索エリア */
+    .search-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .search-row input {
+      flex: 1;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.92rem;
+      color: #2d3748;
+      outline: none;
+      transition: border-color 0.2s;
+      background: #f8fafc;
+    }
+
+    .search-row input:focus { border-color: #63b3ed; background: #fff; }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 12px 0;
+      color: #cbd5e0;
+      font-size: 0.8rem;
+    }
+
+    .divider::before,
+    .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: #e2e8f0;
+    }
+
+    /* ボタン */
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, background 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn:disabled { opacity: 0.4; cursor: default; }
+
+    .btn-primary { background: #4299e1; color: #fff; }
+    .btn-primary:not(:disabled):hover { background: #3182ce; }
+
+    .btn-outline {
+      background: #fff;
+      color: #4299e1;
+      border: 1.5px solid #bee3f8;
+      width: 100%;
+      padding: 11px;
+    }
+
+    .btn-outline:not(:disabled):hover { background: #ebf8ff; }
+
+    /* ステータス */
+    .status {
+      font-size: 0.85rem;
+      color: #718096;
+      min-height: 1.4em;
+      text-align: center;
+      margin: 8px 0 4px;
+    }
+
+    .status.error { color: #e53e3e; }
+    .status.success { color: #38a169; }
+
+    .spinner {
+      display: inline-block;
+      width: 13px; height: 13px;
+      border: 2px solid #bee3f8;
+      border-top-color: #4299e1;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* 図書館カード */
+    .lib-count {
+      font-size: 0.8rem;
+      color: #718096;
+      margin-bottom: 12px;
+    }
+
+    .lib-count strong { color: #2d3748; }
+
+    .lib-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .lib-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+      padding: 14px 16px;
+      background: #f8fafc;
+      border-radius: 12px;
+      border: 1.5px solid #e2e8f0;
+      transition: border-color 0.15s;
+    }
+
+    .lib-item:hover { border-color: #bee3f8; }
+
+    .lib-info { flex: 1; min-width: 0; }
+
+    .lib-name {
+      font-size: 0.93rem;
+      font-weight: 600;
+      color: #1a202c;
+      margin-bottom: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lib-addr {
+      font-size: 0.78rem;
+      color: #718096;
+      margin-bottom: 5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lib-links { display: flex; gap: 10px; }
+
+    .lib-links a {
+      font-size: 0.75rem;
+      color: #4299e1;
+      text-decoration: none;
+    }
+
+    .lib-links a:hover { text-decoration: underline; }
+
+    .lib-dist {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .lib-dist .km {
+      font-size: 1.15rem;
+      font-weight: 300;
+      color: #4299e1;
+      line-height: 1;
+    }
+
+    .lib-dist .unit { font-size: 0.68rem; color: #a0aec0; }
+
+    /* 在庫検索 */
+    .book-section { display: none; }
+
+    .avail-list { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+
+    .avail-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      background: #f8fafc;
+      border-radius: 10px;
+      border: 1.5px solid #e2e8f0;
+      font-size: 0.85rem;
+    }
+
+    .avail-name { color: #2d3748; font-weight: 500; }
+
+    .avail-badge {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 20px;
+      white-space: nowrap;
+    }
+
+    .badge-ok  { background: #c6f6d5; color: #276749; }
+    .badge-out { background: #fed7d7; color: #9b2c2c; }
+    .badge-hold{ background: #feebc8; color: #7b341e; }
+    .badge-none{ background: #e2e8f0; color: #718096; }
+    .badge-run { background: #bee3f8; color: #2b6cb0; }
+
+    .empty {
+      text-align: center;
+      color: #a0aec0;
+      font-size: 0.88rem;
+      padding: 40px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>近くの図書館を探す</h1>
+    <p class="subtitle">Powered by カーリル図書館API</p>
+
+    <!-- 検索 -->
+    <div class="card">
+      <div class="card-title">場所を指定</div>
+
+      <button class="btn btn-outline" id="geoBtn" onclick="searchByGeo()">
+        📍 現在地から検索
+      </button>
+
+      <div class="divider">または</div>
+
+      <div class="search-row">
+        <input type="text" id="addrInput" placeholder="住所・地名を入力（例：渋谷区）"
+               onkeydown="if(event.key==='Enter') searchByAddr()" />
+        <button class="btn btn-primary" id="addrBtn" onclick="searchByAddr()">検索</button>
+      </div>
+
+      <div class="status" id="status"></div>
+    </div>
+
+    <!-- 図書館リスト -->
+    <div class="card" id="libSection" style="display:none">
+      <div class="card-title">近くの図書館</div>
+      <div class="lib-count" id="libCount"></div>
+      <div class="lib-list" id="libList"></div>
+    </div>
+
+    <!-- 本の在庫検索 -->
+    <div class="card book-section" id="bookSection">
+      <div class="card-title">本の在庫を調べる</div>
+      <div class="search-row">
+        <input type="text" id="isbnInput" placeholder="ISBNを入力（例：9784798142470）"
+               maxlength="17" onkeydown="if(event.key==='Enter') searchBook()" />
+        <button class="btn btn-primary" id="bookBtn" onclick="searchBook()">調べる</button>
+      </div>
+      <div class="status" id="bookStatus"></div>
+      <div class="avail-list" id="availList"></div>
+    </div>
+
+    <div class="empty" id="empty">現在地か住所を入力して図書館を探す</div>
+  </div>
+
+  <script>
+    const APPKEY = 'test';
+    const LIMIT = 10;
+
+    let libraries = [];
+    let checkTimer = null;
+
+    /* ── ステータス表示 ── */
+    function setStatus(id, msg, type = '', loading = false) {
+      const el = document.getElementById(id);
+      el.className = 'status' + (type ? ' ' + type : '');
+      el.innerHTML = loading ? `<span class="spinner"></span>${msg}` : msg;
+    }
+
+    function setBusy(busy) {
+      document.getElementById('geoBtn').disabled = busy;
+      document.getElementById('addrBtn').disabled = busy;
+    }
+
+    /* ── 現在地検索 ── */
+    function searchByGeo() {
+      if (!navigator.geolocation) {
+        setStatus('status', 'Geolocationに対応していないブラウザです', 'error');
+        return;
+      }
+      setBusy(true);
+      setStatus('status', '現在地を取得中...', '', true);
+
+      navigator.geolocation.getCurrentPosition(
+        pos => fetchLibraries(pos.coords.latitude, pos.coords.longitude),
+        err => {
+          const msgs = { 1: '位置情報の取得が拒否されました', 2: '位置情報を取得できませんでした', 3: 'タイムアウトしました' };
+          setStatus('status', msgs[err.code] || '位置情報の取得に失敗しました', 'error');
+          setBusy(false);
+        },
+        { timeout: 10000 }
+      );
+    }
+
+    /* ── 住所検索（Nominatim でジオコーディング） ── */
+    async function searchByAddr() {
+      const addr = document.getElementById('addrInput').value.trim();
+      if (!addr) { setStatus('status', '住所を入力してください', 'error'); return; }
+
+      setBusy(true);
+      setStatus('status', '住所を検索中...', '', true);
+
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(addr)}&format=json&limit=1&countrycodes=jp`,
+          { headers: { 'Accept-Language': 'ja' } }
+        );
+        const json = await res.json();
+        if (!json.length) {
+          setStatus('status', '住所が見つかりませんでした', 'error');
+          setBusy(false);
+          return;
+        }
+        fetchLibraries(parseFloat(json[0].lat), parseFloat(json[0].lon));
+      } catch (e) {
+        setStatus('status', '住所の検索に失敗しました', 'error');
+        setBusy(false);
+      }
+    }
+
+    /* ── CALIL 図書館検索 ── */
+    let libTimeoutId = null;
+
+    function fetchLibraries(lat, lng) {
+      setStatus('status', '図書館を検索中...', '', true);
+      clearTimeout(libTimeoutId);
+      window.calilLibCb = null;
+
+      const script = document.createElement('script');
+
+      libTimeoutId = setTimeout(() => {
+        script.remove();
+        window.calilLibCb = null;
+        setStatus('status', 'APIの応答がタイムアウトしました', 'error');
+        setBusy(false);
+      }, 10000);
+
+      window.calilLibCb = function(data) {
+        clearTimeout(libTimeoutId);
+        script.remove();
+        window.calilLibCb = null;
+        setBusy(false);
+        renderLibraries(data);
+      };
+
+      script.onerror = () => {
+        clearTimeout(libTimeoutId);
+        window.calilLibCb = null;
+        setBusy(false);
+        setStatus('status', 'APIの呼び出しに失敗しました', 'error');
+      };
+
+      script.src = `https://api.calil.jp/library?appkey=${encodeURIComponent(APPKEY)}&geocode=${lng},${lat}&limit=${LIMIT}&format=json&callback=calilLibCb`;
+      document.head.appendChild(script);
+    }
+
+    function renderLibraries(data) {
+      libraries = data || [];
+      const libSection = document.getElementById('libSection');
+      const bookSection = document.getElementById('bookSection');
+      const empty = document.getElementById('empty');
+
+      if (!libraries.length) {
+        setStatus('status', '近くの図書館が見つかりませんでした', 'error');
+        libSection.style.display = 'none';
+        bookSection.style.display = 'none';
+        empty.style.display = 'block';
+        return;
+      }
+
+      setStatus('status', `${libraries.length}件の図書館が見つかりました`, 'success');
+      empty.style.display = 'none';
+
+      document.getElementById('libCount').innerHTML =
+        `<strong>${libraries.length}件</strong>の図書館が見つかりました`;
+
+      document.getElementById('libList').innerHTML = libraries.map(lib => {
+        const dist = lib.distance != null ? parseFloat(lib.distance).toFixed(1) : null;
+        const name = lib.formal || lib.systemname || '（名称不明）';
+        const addr = lib.address || '';
+        const url = lib.url || '';
+        const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name + ' ' + addr)}`;
+
+        return `<div class="lib-item">
+          <div class="lib-info">
+            <div class="lib-name">${esc(name)}</div>
+            ${addr ? `<div class="lib-addr">${esc(addr)}</div>` : ''}
+            <div class="lib-links">
+              ${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">公式サイト</a>` : ''}
+              <a href="${mapUrl}" target="_blank" rel="noopener">地図</a>
+            </div>
+          </div>
+          ${dist != null ? `<div class="lib-dist"><div class="km">${dist}</div><div class="unit">km</div></div>` : ''}
+        </div>`;
+      }).join('');
+
+      libSection.style.display = 'block';
+      bookSection.style.display = 'block';
+
+      // 在庫検索リセット
+      document.getElementById('availList').innerHTML = '';
+      setStatus('bookStatus', '');
+    }
+
+    /* ── 本の在庫検索 ── */
+    function searchBook() {
+      const isbn = document.getElementById('isbnInput').value.trim().replace(/-/g, '');
+      if (!isbn) { setStatus('bookStatus', 'ISBNを入力してください', 'error'); return; }
+      if (!/^\d{10}(\d{3})?$/.test(isbn)) { setStatus('bookStatus', 'ISBNの形式が正しくありません（10桁または13桁の数字）', 'error'); return; }
+      if (!libraries.length) { setStatus('bookStatus', '先に図書館を検索してください', 'error'); return; }
+
+      clearTimeout(checkTimer);
+      document.getElementById('availList').innerHTML = '';
+      document.getElementById('bookBtn').disabled = true;
+
+      // systemid を重複排除
+      const systemIds = [...new Set(libraries.map(l => l.systemid))].join(',');
+      setStatus('bookStatus', '在庫を確認中...', '', true);
+      callCheck(isbn, systemIds, null);
+    }
+
+    function callCheck(isbn, systemIds, session) {
+      window.calilCheckCb = null;
+      const script = document.createElement('script');
+      let url;
+
+      if (session) {
+        url = `https://api.calil.jp/check?appkey=${encodeURIComponent(APPKEY)}&session=${encodeURIComponent(session)}&format=json&callback=calilCheckCb`;
+      } else {
+        url = `https://api.calil.jp/check?appkey=${encodeURIComponent(APPKEY)}&isbn=${encodeURIComponent(isbn)}&systemid=${encodeURIComponent(systemIds)}&format=json&callback=calilCheckCb`;
+      }
+
+      window.calilCheckCb = function(data) {
+        script.remove();
+        window.calilCheckCb = null;
+
+        if (data.continue === 1) {
+          checkTimer = setTimeout(() => callCheck(isbn, systemIds, data.session), 2000);
+        } else {
+          document.getElementById('bookBtn').disabled = false;
+          setStatus('bookStatus', '');
+          renderAvailability(data.books, isbn);
+        }
+      };
+
+      script.onerror = () => {
+        script.remove();
+        window.calilCheckCb = null;
+        document.getElementById('bookBtn').disabled = false;
+        setStatus('bookStatus', 'APIの呼び出しに失敗しました', 'error');
+      };
+
+      script.src = url;
+      document.head.appendChild(script);
+    }
+
+    function renderAvailability(books, isbn) {
+      const list = document.getElementById('availList');
+
+      if (!books || !books[isbn]) {
+        list.innerHTML = '<div style="text-align:center;color:#a0aec0;padding:16px 0;font-size:0.85rem;">在庫情報が取得できませんでした</div>';
+        return;
+      }
+
+      const bookData = books[isbn];
+      const rows = [];
+
+      libraries.forEach(lib => {
+        const sid = lib.systemid;
+        const sysData = bookData[sid];
+        if (!sysData) return;
+
+        const name = lib.formal || lib.systemname || sid;
+        const { badge, label } = getAvailBadge(sysData);
+        const reserveUrl = sysData.reserveurl || '';
+
+        rows.push(`<div class="avail-item">
+          <span class="avail-name">${esc(name)}</span>
+          ${reserveUrl
+            ? `<a href="${esc(reserveUrl)}" target="_blank" rel="noopener" class="avail-badge ${badge}">${label}</a>`
+            : `<span class="avail-badge ${badge}">${label}</span>`}
+        </div>`);
+      });
+
+      list.innerHTML = rows.length
+        ? rows.join('')
+        : '<div style="text-align:center;color:#a0aec0;padding:16px 0;font-size:0.85rem;">該当する図書館の情報がありません</div>';
+    }
+
+    function getAvailBadge(sysData) {
+      if (sysData.status === 'Running') return { badge: 'badge-run', label: '確認中' };
+      if (sysData.status === 'Error')   return { badge: 'badge-none', label: 'エラー' };
+
+      const libkey = sysData.libkey || {};
+      const statuses = Object.values(libkey);
+      if (!statuses.length) return { badge: 'badge-none', label: '蔵書なし' };
+
+      if (statuses.includes('貸出可'))   return { badge: 'badge-ok',   label: '貸出可' };
+      if (statuses.includes('館内のみ')) return { badge: 'badge-hold', label: '館内のみ' };
+      if (statuses.includes('貸出中'))   return { badge: 'badge-out',  label: '貸出中' };
+      if (statuses.includes('予約中'))   return { badge: 'badge-hold', label: '予約中' };
+      if (statuses.includes('準備中'))   return { badge: 'badge-hold', label: '準備中' };
+      if (statuses.includes('休館'))     return { badge: 'badge-none', label: '休館' };
+      return { badge: 'badge-none', label: statuses[0] || '不明' };
+    }
+
+    function esc(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+  </script>
+</body>
+</html>
