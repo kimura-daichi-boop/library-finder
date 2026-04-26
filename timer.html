@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>タイマー</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #1a1a2e;
+      color: #eee;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .container {
+      text-align: center;
+      background: #16213e;
+      border-radius: 20px;
+      padding: 40px 50px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+      width: 360px;
+    }
+
+    h1 { font-size: 1.2rem; color: #a0aec0; margin-bottom: 30px; letter-spacing: 0.1em; }
+
+    .display {
+      font-size: 5rem;
+      font-weight: 200;
+      letter-spacing: 0.05em;
+      color: #e2e8f0;
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 10px;
+      transition: color 0.3s;
+    }
+
+    .display.warning { color: #f6ad55; }
+    .display.danger  { color: #fc8181; }
+
+    .milliseconds {
+      font-size: 1.5rem;
+      color: #718096;
+      margin-bottom: 30px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      margin-bottom: 28px;
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .input-group label { font-size: 0.7rem; color: #718096; text-transform: uppercase; }
+
+    .input-group input {
+      width: 70px;
+      padding: 8px;
+      text-align: center;
+      font-size: 1.3rem;
+      background: #0f3460;
+      border: 1px solid #2d3748;
+      border-radius: 8px;
+      color: #e2e8f0;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .input-group input:focus { border-color: #63b3ed; }
+
+    .buttons { display: flex; gap: 10px; justify-content: center; }
+
+    button {
+      padding: 12px 24px;
+      border: none;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.2s;
+      font-weight: 500;
+    }
+
+    button:active { transform: scale(0.96); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    #btnStart  { background: #3182ce; color: #fff; }
+    #btnPause  { background: #dd6b20; color: #fff; }
+    #btnReset  { background: #2d3748; color: #e2e8f0; }
+
+    .mode-toggle {
+      display: flex;
+      background: #0f3460;
+      border-radius: 10px;
+      padding: 4px;
+      margin-bottom: 24px;
+      gap: 4px;
+    }
+
+    .mode-btn {
+      flex: 1;
+      padding: 8px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: #718096;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .mode-btn.active { background: #3182ce; color: #fff; }
+
+    #message {
+      margin-top: 20px;
+      font-size: 1rem;
+      color: #68d391;
+      min-height: 1.5em;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>TIMER</h1>
+
+  <div class="mode-toggle">
+    <button class="mode-btn active" id="modeCountdown">カウントダウン</button>
+    <button class="mode-btn" id="modeStopwatch">ストップウォッチ</button>
+  </div>
+
+  <div class="display" id="display">00:00</div>
+  <div class="milliseconds" id="ms">.00</div>
+
+  <div class="input-row" id="inputRow">
+    <div class="input-group">
+      <label>時間</label>
+      <input type="number" id="inputH" min="0" max="99" value="0" placeholder="0">
+    </div>
+    <div class="input-group">
+      <label>分</label>
+      <input type="number" id="inputM" min="0" max="59" value="0" placeholder="0">
+    </div>
+    <div class="input-group">
+      <label>秒</label>
+      <input type="number" id="inputS" min="0" max="59" value="0" placeholder="0">
+    </div>
+  </div>
+
+  <div class="buttons">
+    <button id="btnStart">開始</button>
+    <button id="btnPause" disabled>一時停止</button>
+    <button id="btnReset">リセット</button>
+  </div>
+
+  <div id="message"></div>
+</div>
+
+<script>
+  let mode = 'countdown';
+  let running = false;
+  let startTime = null;
+  let elapsed = 0;
+  let totalMs = 0;
+  let rafId = null;
+
+  const display  = document.getElementById('display');
+  const msEl     = document.getElementById('ms');
+  const message  = document.getElementById('message');
+  const inputRow = document.getElementById('inputRow');
+  const btnStart = document.getElementById('btnStart');
+  const btnPause = document.getElementById('btnPause');
+  const btnReset = document.getElementById('btnReset');
+
+  document.getElementById('modeCountdown').addEventListener('click', () => setMode('countdown'));
+  document.getElementById('modeStopwatch').addEventListener('click', () => setMode('stopwatch'));
+
+  function setMode(m) {
+    mode = m;
+    reset();
+    document.getElementById('modeCountdown').classList.toggle('active', m === 'countdown');
+    document.getElementById('modeStopwatch').classList.toggle('active', m === 'stopwatch');
+    inputRow.style.display = m === 'countdown' ? 'flex' : 'none';
+    updateDisplay(0);
+  }
+
+  function getInputMs() {
+    const h = parseInt(document.getElementById('inputH').value) || 0;
+    const m = parseInt(document.getElementById('inputM').value) || 0;
+    const s = parseInt(document.getElementById('inputS').value) || 0;
+    return (h * 3600 + m * 60 + s) * 1000;
+  }
+
+  function updateDisplay(ms) {
+    const total = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    const centis = Math.floor((ms % 1000) / 10);
+
+    display.textContent = h > 0
+      ? `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`
+      : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+
+    msEl.textContent = '.' + String(centis).padStart(2,'0');
+
+    if (mode === 'countdown') {
+      display.className = 'display' + (total <= 10 ? ' danger' : total <= 30 ? ' warning' : '');
+    } else {
+      display.className = 'display';
+    }
+  }
+
+  function tick() {
+    const now = Date.now();
+    const delta = now - startTime + elapsed;
+
+    if (mode === 'countdown') {
+      const remaining = totalMs - delta;
+      if (remaining <= 0) {
+        updateDisplay(0);
+        finish();
+        return;
+      }
+      updateDisplay(remaining);
+    } else {
+      updateDisplay(delta);
+    }
+
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function finish() {
+    running = false;
+    btnStart.disabled = false;
+    btnPause.disabled = true;
+    btnStart.textContent = '開始';
+    message.textContent = '時間になりました！';
+    try { new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAA...').play(); } catch(e){}
+    try {
+      const ctx = new AudioContext();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.3, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.8);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.8);
+    } catch(e) {}
+  }
+
+  btnStart.addEventListener('click', () => {
+    message.textContent = '';
+    if (mode === 'countdown') {
+      if (!running && elapsed === 0) {
+        totalMs = getInputMs();
+        if (totalMs <= 0) { message.textContent = '時間を設定してください'; return; }
+      }
+    }
+    running = true;
+    startTime = Date.now();
+    btnStart.disabled = true;
+    btnPause.disabled = false;
+    btnStart.textContent = '実行中';
+    rafId = requestAnimationFrame(tick);
+  });
+
+  btnPause.addEventListener('click', () => {
+    if (!running) return;
+    running = false;
+    cancelAnimationFrame(rafId);
+    elapsed += Date.now() - startTime;
+    btnStart.disabled = false;
+    btnPause.disabled = true;
+    btnStart.textContent = '再開';
+  });
+
+  btnReset.addEventListener('click', reset);
+
+  function reset() {
+    running = false;
+    cancelAnimationFrame(rafId);
+    elapsed = 0;
+    startTime = null;
+    btnStart.disabled = false;
+    btnPause.disabled = true;
+    btnStart.textContent = '開始';
+    message.textContent = '';
+    display.className = 'display';
+    updateDisplay(mode === 'countdown' ? getInputMs() : 0);
+  }
+
+  ['inputH','inputM','inputS'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => {
+      if (!running && elapsed === 0) updateDisplay(getInputMs());
+    });
+  });
+
+  updateDisplay(0);
+</script>
+</body>
+</html>
